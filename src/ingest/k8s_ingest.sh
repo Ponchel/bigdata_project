@@ -39,10 +39,13 @@ if ! kubectl wait --for=condition=complete job/dvf-ingest-bronze --timeout=300s;
   exit 1
 fi
 
-log "--- logs of initContainer download ---"
-kubectl logs job/dvf-ingest-bronze -c download
-log "--- logs of container upload ---"
-kubectl logs job/dvf-ingest-bronze -c upload
+# Read the logs of the pod that succeeded: a Job can leave a second pod behind (e.g. still initializing),
+# and `kubectl logs job/...` may pick that one and fail.
+POD=$(kubectl get pods -l job-name=dvf-ingest-bronze --field-selector=status.phase=Succeeded -o name | head -1)
+log "--- logs of initContainer download ($POD) ---"
+kubectl logs "$POD" -c download || true
+log "--- logs of container upload ($POD) ---"
+kubectl logs "$POD" -c upload || true
 kubectl get job,pods -l app=bigdata-project -o wide
 
 # The credentials are temporary, the Secret is removed once the Job is done
