@@ -1,0 +1,20 @@
+# Raw data is downloaded by src/ingest, never committed (DVF terms of use forbid making it indexable)
+data/
+manual/
+out/
+
+# DuckDB / dbt artifacts
+*.duckdb
+*.duckdb.wal
+src/dbt_dvf/target/
+src/dbt_dvf/logs/
+src/dbt_dvf/dbt_packages/
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# Secrets, never commit
+s3.env
+.env

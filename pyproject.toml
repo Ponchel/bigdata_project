@@ -1,0 +1,9 @@
+[project]
+name = "bigdata-project"
+version = "1.0.0"
+description = "DVF apartment price per m2 pipeline: S3 bronze -> dbt-duckdb silver/gold -> Parquet, verified with PySpark"
+requires-python = ">=3.11"
+dependencies = [
+    "dbt-duckdb>=1.9",
+    "duckdb>=1.1",
+]
