@@ -1,0 +1,18 @@
+# No credential here: on Onyxia, DuckDB reads S3 through the persistent secret
+# `s3_onyxia_connection` (see the DuckDB lab). DATA_ROOT is read from the environment.
+dvf_pipeline:
+  target: dev
+  outputs:
+    dev:
+      type: duckdb
+      path: dvf.duckdb
+      threads: 4
+      settings:
+        TimeZone: UTC
+    # Used only by src/bench/scale_test.sh (replicated data, local disk), keeps dvf.duckdb intact
+    scale:
+      type: duckdb
+      path: "{{ env_var('DBT_SCALE_DB', '/tmp/dvf_scale.duckdb') }}"
+      threads: 4
+      settings:
+        TimeZone: UTC

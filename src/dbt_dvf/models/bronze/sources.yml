@@ -1,0 +1,16 @@
+sources:
+  - name: bronze
+    description: >
+      Raw geo-DVF CSV files (Etalab), uploaded unchanged to S3 by the ingestion step
+      (src/ingest/download_dvf.sh or the k8s Job). Every column is read as VARCHAR: typing
+      happens in silver so that conversion failures can be counted instead of crashing the load.
+    config:
+      meta:
+        external_location: >-
+          read_csv('{{ env_var('DATA_ROOT') }}/bronze/dvf/dvf_*.csv',
+          header = true, all_varchar = true, filename = true, union_by_name = true)
+    tables:
+      - name: dvf
+        description: >
+          Native DVF grain: one line per (mutation, disposition, parcel, premises). A single sale
+          (mutation) is spread over several lines and its property value is repeated on each line.

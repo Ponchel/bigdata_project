@@ -1,0 +1,30 @@
+name: dvf_pipeline
+version: "1.0.0"
+profile: dvf_pipeline
+
+model-paths: ["models"]
+test-paths: ["tests"]
+macro-paths: ["macros"]
+
+clean-targets:
+  - target
+  - dbt_packages
+
+# Business rules of the silver layer, shared with src/verify/verify_spark.py (read from this file)
+vars:
+  price_m2_min: 1000     # EUR/m2, below = symbolic or erroneous price
+  price_m2_max: 30000    # EUR/m2, above = erroneous surface or value
+  surface_min_m2: 9      # m2, legal minimum surface of a dwelling in France
+
+models:
+  dvf_pipeline:
+    silver:
+      +schema: silver
+      +materialized: table
+    gold:
+      +schema: gold
+      +materialized: table
+
+data_tests:
+  dvf_pipeline:
+    +store_failures: true
