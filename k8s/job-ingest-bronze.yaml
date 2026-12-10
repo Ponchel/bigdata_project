@@ -1,0 +1,89 @@
+# Bronze ingestion (option B, inside the cluster) as a Kubernetes Job, following the S3 lab.
+# - initContainer `download` (curl image): downloads the geo-DVF files of the commune from
+#   data.gouv.fr into an emptyDir volume, writes manifest.csv and enforces the 1-5 MB rule.
+# - container `upload` (AWS CLI image): uploads the files unchanged to the bronze prefix.
+# Configuration comes from the ConfigMap `dvf-ingest-config`, credentials from the Secret
+# `s3-credentials-dvf`. Both are created by src/ingest/k8s_ingest.sh, which also applies this Job.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: dvf-ingest-bronze
+  labels:
+    app: bigdata-project
+    layer: bronze
+spec:
+  backoffLimit: 2
+  ttlSecondsAfterFinished: 86400
+  template:
+    metadata:
+      labels:
+        app: bigdata-project
+        layer: bronze
+    spec:
+      restartPolicy: Never
+      volumes:
+        - name: raw
+          emptyDir: {}
+      initContainers:
+        - name: download
+          image: curlimages/curl:8.11.1
+          command: ["sh", "-c"]
+          args:
+            - |
+              set -eu
+              cd /raw
+              echo "file,url,bytes,data_lines,sha256,downloaded_utc" > manifest.csv
+              for year in $YEARS; do
+                file="dvf_${COMMUNE_INSEE}_${year}.csv"
+                url="$DVF_BASE_URL/$year/communes/$DEP/$COMMUNE_INSEE.csv"
+                echo "Downloading $url"
+                if curl -fsSL --retry 3 -o "$file" "$url"; then
+                  echo "$file,$url,$(wc -c < "$file" | tr -d ' '),$(( $(wc -l < "$file") - 1 )),$(sha256sum "$file" | cut -d' ' -f1),$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> manifest.csv
+                else
+                  echo "WARNING: $year not available"; rm -f "$file"
+                fi
+              done
+              cat manifest.csv
+              total=$(awk -F, 'NR>1 {s+=$3} END {print s+0}' manifest.csv)
+              echo "Total raw size: $total bytes"
+              if [ "$total" -lt "$RAW_MIN_BYTES" ] || [ "$total" -gt "$RAW_MAX_BYTES" ]; then
+                echo "ERROR: raw size outside the 1-5 MB rule"; exit 1
+              fi
+          envFrom:
+            - configMapRef:
+                name: dvf-ingest-config
+          volumeMounts:
+            - name: raw
+              mountPath: /raw
+          resources:
+            requests:
+              cpu: 100m
+              memory: 64Mi
+            limits:
+              memory: 128Mi
+      containers:
+        - name: upload
+          image: amazon/aws-cli:latest
+          command: ["sh", "-c"]
+          args:
+            - |
+              set -e
+              aws s3 sync /raw/ "$BRONZE_URI/dvf/" --delete --exclude "*" --include "dvf_*.csv"
+              aws s3 cp /raw/manifest.csv "$BRONZE_URI/_manifest/manifest.csv"
+              aws s3 ls "$BRONZE_URI/" --recursive --human-readable --summarize
+              echo "Upload done at $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          envFrom:
+            - configMapRef:
+                name: dvf-ingest-config
+            - secretRef:
+                name: s3-credentials-dvf
+          volumeMounts:
+            - name: raw
+              mountPath: /raw
+              readOnly: true
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              memory: 256Mi
