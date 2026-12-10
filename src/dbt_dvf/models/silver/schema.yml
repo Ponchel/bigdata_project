@@ -1,0 +1,59 @@
+models:
+  - name: silver_dvf_lines
+    description: Typed DVF lines, same grain as bronze, with the raw value kept next to each typed column.
+    columns:
+      - name: id_mutation
+        data_tests:
+          - not_null
+      - name: line_hash
+        description: md5 of the 40 raw columns, detects exact duplicate lines.
+        data_tests:
+          - not_null
+
+  - name: silver_mutations
+    description: One row per mutation, classified by the data quality rules (status + reason).
+    columns:
+      - name: id_mutation
+        data_tests:
+          - unique
+          - not_null
+      - name: status
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ["kept", "quarantine", "out_of_scope"]
+      - name: reason
+        data_tests:
+          - not_null
+
+  - name: silver_apartment_sales
+    description: Clean sales of a single apartment, one row per sale. Input of the gold layer.
+    columns:
+      - name: id_mutation
+        data_tests:
+          - unique
+          - not_null
+      - name: date_mutation
+        data_tests:
+          - not_null
+      - name: price_m2
+        data_tests:
+          - not_null
+      - name: half_year
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [1, 2]
+                quote: false
+
+  - name: silver_quarantine
+    description: Apartment mutations rejected by a quality rule, kept for audit.
+    columns:
+      - name: id_mutation
+        data_tests:
+          - unique
+          - not_null
+      - name: reason
+        data_tests:
+          - not_null
