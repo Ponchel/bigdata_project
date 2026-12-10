@@ -1,0 +1,31 @@
+models:
+  - name: gold_price_m2_yearly
+    description: Median price per m2 of apartment sales per year (main answer to the research question).
+    columns:
+      - name: sale_year
+        data_tests:
+          - unique
+          - not_null
+      - name: n_sales
+        data_tests:
+          - not_null
+      - name: median_price_m2
+        data_tests:
+          - not_null
+
+  - name: gold_price_m2_half_year
+    description: Median price per m2 per semester.
+    columns:
+      - name: period
+        data_tests:
+          - unique
+          - not_null
+
+  - name: gold_price_m2_by_rooms
+    description: Median price per m2 per year and apartment size class.
+
+  - name: gold_quality_report
+    description: Rows affected by each data quality rule (mutations and raw lines).
+
+  - name: gold_summary
+    description: One-row summary (first vs last complete year, peak and trough).
