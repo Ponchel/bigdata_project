@@ -50,3 +50,17 @@ if is_s3 && [[ -z "$BUCKET" ]]; then
   echo "ERROR: BUCKET is empty. On Onyxia KUBERNETES_NAMESPACE should be set; otherwise export BUCKET or DATA_ROOT." >&2
   return 1 2>/dev/null || exit 1
 fi
+
+# Onyxia can start a service without ~/.aws/config (seen after a pod restart): rebuild the profile
+# from the temporary credentials the service exposes as environment variables, so that every
+# `aws --profile "$AWS_PROFILE_NAME"` call keeps working. Nothing is printed, no secret is stored in git.
+if is_s3 && command -v aws >/dev/null 2>&1 && [[ -n "${AWS_ACCESS_KEY_ID:-}" ]] \
+   && ! aws configure list-profiles 2>/dev/null | grep -qx "$AWS_PROFILE_NAME"; then
+  aws configure set aws_access_key_id "$AWS_ACCESS_KEY_ID" --profile "$AWS_PROFILE_NAME"
+  aws configure set aws_secret_access_key "$AWS_SECRET_ACCESS_KEY" --profile "$AWS_PROFILE_NAME"
+  if [[ -n "${AWS_SESSION_TOKEN:-}" ]]; then aws configure set aws_session_token "$AWS_SESSION_TOKEN" --profile "$AWS_PROFILE_NAME"; fi
+  aws configure set region "${AWS_DEFAULT_REGION:-us-east-1}" --profile "$AWS_PROFILE_NAME"
+  if [[ -n "${AWS_ENDPOINT_URL:-}" ]]; then aws configure set endpoint_url "$AWS_ENDPOINT_URL" --profile "$AWS_PROFILE_NAME"; fi
+  aws configure set s3.addressing_style path --profile "$AWS_PROFILE_NAME"
+  log "AWS profile '$AWS_PROFILE_NAME' was missing: rebuilt from the Onyxia environment variables"
+fi
