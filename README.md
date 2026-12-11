@@ -4,7 +4,7 @@
 
 ## Prerequisites
 
-- Onyxia service `vscode-pyspark` (Python ≥ 3.11, Spark, AWS CLI, kubectl), personal bucket `user-<username>` (= namespace), `uv`.
+- Onyxia service `vscode-pyspark` (Python ≥ 3.11, Spark, AWS CLI, kubectl; memory limit 3000Mi for the x100 scale test), personal bucket `user-<username>` (= namespace), `uv`.
 - DuckDB persistent secret `s3_onyxia_connection` (created by Onyxia, see the DuckDB lab). Python deps in `pyproject.toml` (`dbt-duckdb`, `duckdb`).
 - Kubernetes ingestion only: `kubectl auth can-i create jobs` must answer `yes`.
 
@@ -16,14 +16,14 @@
 | URL | https://www.data.gouv.fr/datasets/demandes-de-valeurs-foncieres-geolocalisees, files `https://files.data.gouv.fr/geo-dvf/latest/csv/<year>/communes/94/94080.csv` |
 | License | Licence Ouverte / Open Licence 2.0 + DGFiP terms of use (no search-engine indexing, so raw files are **not** committed: they are downloaded by `src/ingest/`) |
 | Scope | Vincennes (INSEE 94080), years 2021–2025: 5 CSV files, 40 columns |
-| Download date | `<YYYY-MM-DD>` (exact timestamps in `bronze/_manifest/manifest.csv`) |
-| Size | `<x.xx>` MB raw, `<n>` lines (checked against the 1–5 MB rule by the ingestion) |
+| Download date | 2026-12-10 (exact timestamps and SHA-256 in `bronze/_manifest/manifest.csv`) |
+| Size | 2.16 MB raw (2,162,355 bytes), 12,313 lines (checked against the 1–5 MB rule by the ingestion) |
 
 ## Problem statement
 
 How did the median price per m² of apartments sold in Vincennes change between 2021 and 2025, and is the downturn that followed the 2022–2023 rise in mortgage rates visible in actual transactions? The pipeline turns raw DVF lines (one sale is spread over several lines) into one clean row per apartment sale, publishes yearly and half-yearly medians, and verifies them with a second engine.
 
-## S3 paths (bucket `user-<username>`, prefix `bigdata_project/`)
+## S3 paths (bucket `user-<username>`, prefix `bigdata_project/`; our run: `s3://user-t-ponchel-ece/bigdata_project/`)
 
 | Layer | Path | Content |
 |---|---|---|
@@ -35,7 +35,7 @@ How did the median price per m² of apartments sold in Vincennes change between 
 ## Reproduction
 
 ```bash
-git clone https://github.com/<owner>/bigdata_project.git && cd bigdata_project
+git clone https://github.com/Ponchel/bigdata_project.git && cd bigdata_project
 chmod +x src/*.sh src/*/*.sh && uv sync
 source src/config.sh && echo "$DATA_ROOT"      # s3://user-<username>/bigdata_project
 src/run_pipeline.sh                             # ingest -> dbt -> export -> verify -> examples
@@ -51,4 +51,4 @@ RUNS=3 src/run_pipeline.sh bench scale          # measurements used in the repor
 | `examples` | `src/run_pipeline.sh examples` | real examples of each quality issue |
 | `bench` / `scale` | `src/run_pipeline.sh bench scale` | timings dbt vs Spark, CSV vs Parquet; bronze replicated x10/x100 on local disk only (never uploaded) |
 
-**Restart:** every step is idempotent (files overwritten). After a failure, rerun from the failed step, e.g. `src/run_pipeline.sh dbt export verify` (no new download). Logs are kept in `out/logs/`. **Other scope:** `COMMUNE_INSEE=<code> YEARS="<y1> <y2>" src/run_pipeline.sh` (the size guard stops outside 1–5 MB, `FORCE=1` bypasses it). **Expired credentials** (`InvalidAccessKeyId`, `403`): Onyxia tokens are temporary; restart the service or recreate the DuckDB secret as in the DuckDB lab.
+**Restart:** every step is idempotent (files overwritten). After a failure, rerun from the failed step, e.g. `src/run_pipeline.sh dbt export verify` (no new download). Logs are kept in `out/logs/`. **Other scope:** `COMMUNE_INSEE=<code> YEARS="<y1> <y2>" src/run_pipeline.sh` (the size guard stops outside 1–5 MB, `FORCE=1` bypasses it). **Expired credentials** (`InvalidAccessKeyId`, `403`): Onyxia tokens are temporary; restart the service or recreate the DuckDB secret as in the DuckDB lab. A missing AWS profile (seen after a service restart) is rebuilt automatically by `src/config.sh`. Run `bench`/`scale` alone: two Spark jobs at once exceed the service memory.
